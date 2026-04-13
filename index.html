@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CI/QA Command Center — Jenkins + Jira Dashboard</title>
+  <meta name="description" content="Real-time Jenkins job status and Jira issue tracking dashboard for automated testing teams." />
+  <link rel="stylesheet" href="styles/main.css" />
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236382ff'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='white'>⚡</text></svg>" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════════ -->
+<div class="app-shell">
+
+  <!-- ── Sidebar ─────────────────────────────── -->
+  <nav id="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="sidebar-brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-name">CI/QA Center</div>
+        <div class="brand-sub">Jenkins · Jira · Automation</div>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-link active" data-view="dashboard" id="nav-dashboard" role="menuitem">
+        <span class="nav-icon">📊</span> Dashboard
+      </a>
+
+      <div class="nav-section-label">Jenkins</div>
+      <a class="nav-link" data-view="jobs" id="nav-jobs" role="menuitem">
+        <span class="nav-icon">🔨</span> All Jobs
+      </a>
+
+      <div class="nav-section-label">Jira</div>
+      <a class="nav-link" data-view="jira" id="nav-jira" role="menuitem">
+        <span class="nav-icon">🎯</span> Issues Board
+      </a>
+
+      <div class="nav-section-label">Config</div>
+      <a class="nav-link" id="nav-settings" role="menuitem">
+        <span class="nav-icon">⚙️</span> Settings
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div id="last-refresh">Loading…</div>
+      <div style="margin-top:4px;color:var(--text-dim)">Auto-refreshes every poll interval</div>
+    </div>
+  </nav>
+
+  <!-- ── Main Area ───────────────────────────── -->
+  <div class="main-area">
+
+    <!-- Header -->
+    <header class="app-header" role="banner">
+      <!-- Mobile sidebar toggle -->
+      <button id="sidebar-toggle" class="btn-icon btn-ghost" style="display:none" aria-label="Toggle sidebar">☰</button>
+
+      <h1 class="header-title">CI/QA Command Center</h1>
+
+      <span class="mock-badge" id="mock-badge">
+        🎭 Demo Mode
+      </span>
+
+      <div id="refresh-spinner" aria-label="Refreshing…"></div>
+      <span id="last-refresh-header" style="font-size:0.72rem;color:var(--text-muted)"></span>
+
+      <button class="btn-ghost btn-sm" id="btn-refresh" aria-label="Refresh now">⟳ Refresh</button>
+      <button class="btn-primary btn-sm" id="btn-settings" aria-label="Open settings">⚙ Settings</button>
+    </header>
+
+    <!-- Error Banner -->
+    <div id="error-banner" role="alert"></div>
+
+    <!-- Content -->
+    <main class="content-scroll" role="main">
+
+      <!-- ══ Dashboard View ══ -->
+      <section class="view-section" data-view="dashboard">
+
+        <!-- Stats Bar -->
+        <div id="stats-bar" aria-label="Summary statistics"></div>
+
+        <!-- Jobs Section -->
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">🔨 Jenkins Jobs</h2>
+            <p class="section-sub">Real-time status of all CI/CD pipeline jobs</p>
+          </div>
+          <div class="filter-bar" style="flex-direction:row-reverse">
+            <div class="search-wrap">
+              <input type="search" id="job-search" placeholder="Search jobs…" aria-label="Search jobs" />
+            </div>
+            <div class="filter-chips" role="group" aria-label="Filter by status">
+              <button class="filter-chip active" data-status="ALL">All</button>
+              <button class="filter-chip" data-status="SUCCESS">✓ Passing</button>
+              <button class="filter-chip" data-status="FAILURE">✗ Failing</button>
+              <button class="filter-chip" data-status="RUNNING">⟳ Running</button>
+              <button class="filter-chip" data-status="UNSTABLE">⚠ Unstable</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="jobs-grid" aria-label="Jenkins job cards" aria-live="polite"></div>
+
+        <!-- Jira Section -->
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">🎯 Jira Issues</h2>
+            <p class="section-sub">Open sprint issues linked to your Jenkins pipelines</p>
+          </div>
+        </div>
+
+        <div id="jira-panel" aria-live="polite"></div>
+
+      </section>
+
+      <!-- ══ Jobs-Only View ══ -->
+      <section class="view-section" data-view="jobs" style="display:none">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">🔨 All Jenkins Jobs</h2>
+            <p class="section-sub">Full list of pipeline jobs with test metrics</p>
+          </div>
+          <div class="filter-bar">
+            <div class="filter-chips">
+              <button class="filter-chip active" data-status="ALL">All</button>
+              <button class="filter-chip" data-status="SUCCESS">Passing</button>
+              <button class="filter-chip" data-status="FAILURE">Failing</button>
+              <button class="filter-chip" data-status="RUNNING">Running</button>
+              <button class="filter-chip" data-status="UNSTABLE">Unstable</button>
+              <button class="filter-chip" data-status="ABORTED">Aborted</button>
+            </div>
+            <div class="search-wrap" style="margin-left:auto">
+              <input type="search" placeholder="Search…" aria-label="Search jobs" />
+            </div>
+          </div>
+        </div>
+        <div id="jobs-grid-all" aria-live="polite" style="
+          display:grid;
+          grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+          gap:16px;
+        ">
+          <!-- Shared with dashboard jobs-grid via re-render -->
+        </div>
+      </section>
+
+      <!-- ══ Jira-Only View ══ -->
+      <section class="view-section" data-view="jira" style="display:none">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">🎯 Jira Issues Board</h2>
+            <p class="section-sub">All open sprint issues grouped by status</p>
+          </div>
+        </div>
+        <div id="jira-panel-full" aria-live="polite"></div>
+      </section>
+
+    </main>
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+
+<!-- ══════════════════════════════════════════════
+     SETTINGS MODAL
+══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-overlay" aria-hidden="true"></div>
+
+<div id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+  <div class="modal-header">
+    <span class="modal-title" id="settings-modal-title">⚙️ Dashboard Settings</span>
+    <button class="modal-close" id="settings-close" aria-label="Close">✕</button>
+  </div>
+
+  <form id="settings-form" novalidate>
+    <div class="modal-body">
+
+      <!-- Jenkins Section -->
+      <div class="form-section-title">Jenkins Configuration</div>
+      <div class="form-group">
+        <label class="form-label" for="s-jenkins-url">Jenkins Base URL</label>
+        <input class="form-input" id="s-jenkins-url" type="url"
+               placeholder="https://jenkins.yourcompany.com" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="s-jenkins-user">Username</label>
+          <input class="form-input" id="s-jenkins-user" type="text"
+                 placeholder="admin" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="s-jenkins-token">API Token</label>
+          <input class="form-input" id="s-jenkins-token" type="password"
+                 placeholder="••••••••••••" autocomplete="current-password" />
+        </div>
+      </div>
+
+      <!-- Jira Section -->
+      <div class="form-section-title">Jira Configuration</div>
+      <div class="form-group">
+        <label class="form-label" for="s-jira-url">Jira Base URL</label>
+        <input class="form-input" id="s-jira-url" type="url"
+               placeholder="https://yourcompany.atlassian.net" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="s-jira-email">Jira Email</label>
+          <input class="form-input" id="s-jira-email" type="email"
+                 placeholder="you@company.com" autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="s-jira-token">Jira API Token</label>
+          <input class="form-input" id="s-jira-token" type="password"
+                 placeholder="••••••••••••" autocomplete="off" />
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="form-section-title">Options</div>
+      <div class="form-group">
+        <label class="form-label" for="s-poll-interval">Auto-Refresh Interval (seconds)</label>
+        <input class="form-input" id="s-poll-interval" type="number" min="10" max="3600"
+               value="60" placeholder="60" />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">🎭 Demo / Mock Mode</div>
+          <div class="toggle-desc">Use simulated data instead of real APIs — no credentials required</div>
+        </div>
+        <label class="toggle" aria-label="Toggle mock mode">
+          <input type="checkbox" id="s-mock-mode" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+    </div><!-- /modal-body -->
+
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost btn-sm" id="settings-close-btn"
+              onclick="document.getElementById('settings-modal').classList.remove('open');
+                       document.getElementById('modal-overlay').classList.remove('open');">
+        Cancel
+      </button>
+      <button type="submit" class="btn-primary btn-sm" id="settings-save">✓ Save &amp; Refresh</button>
+    </div>
+  </form>
+</div><!-- /settings-modal -->
+
+
+<!-- ══════════════════════════════════════════════
+     BUILD LOG DRAWER
+══════════════════════════════════════════════ -->
+<div id="log-overlay" aria-hidden="true"></div>
+
+<aside id="log-drawer" role="complementary" aria-label="Build log">
+  <div class="log-drawer-header">
+    <span id="log-title">Build Log</span>
+    <button class="btn-ghost btn-sm" id="log-close" aria-label="Close log">✕ Close</button>
+  </div>
+  <div id="log-content"></div>
+</aside>
+
+
+<!-- ══════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════ -->
+<script type="module" src="js/app.js"></script>
+
+<!-- Mobile sidebar toggle visibility -->
+<script>
+  (function() {
+    function checkMobile() {
+      const btn = document.getElementById('sidebar-toggle');
+      if (btn) btn.style.display = window.innerWidth <= 768 ? 'flex' : 'none';
+    }
+    window.addEventListener('resize', checkMobile);
+    checkMobile();
+  })();
+</script>
+
+</body>
+</html>
